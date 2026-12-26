@@ -1,0 +1,134 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Дуэль умов</title>
+<style>
+:root{--bg:#1f3d34;--fg:#f3f1e6;--hit:#ffd447;--bad:#ff6b5e;--ok:#72d68a}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.4 system-ui,sans-serif}
+main{max-width:460px;margin:auto;padding:20px}
+h1{font-size:40px;line-height:1.05;margin:8px 0 16px;font-weight:900}
+input,button{width:100%;font:inherit;padding:14px;margin:6px 0;border-radius:6px;border:2px solid var(--fg);background:transparent;color:var(--fg)}
+button{cursor:pointer;text-align:left}
+.main{background:var(--hit);border-color:var(--hit);color:#1c1c1c;font-weight:700;text-align:center}
+.ok{background:var(--ok);color:#112}.no{background:var(--bad);color:#112}
+#bar{height:10px;background:var(--hit);margin:10px 0}
+.rank{color:var(--hit);font-weight:800}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<script>
+// Звания: от лучшего к худшему. Меняй как хочешь.
+const RANKS=['Гений','Умник','Шаришь','Середняк','Тупой','Дебил','Долбоёб'];
+const TIME=15; // секунд на вопрос
+
+// Формат: вопрос|правильный|неверный|неверный|неверный
+const Q={
+'Математика':['7 × 8|56|54|64|48','144 ÷ 12|12|14|11|16','15% от 200|30|15|35|20','Корень из 169|13|12|14|17','2 в 7 степени|128|64|256|49','9 + 6 × 3|27|45|18|33','Сумма углов треугольника|180°|90°|360°|270°','Простое число|29|27|21|33','3/4 в процентах|75%|34%|70%|80%','25 × 16|400|350|425|390','x + 9 = 4. x =|−5|5|13|−13','Периметр квадрата со стороной 7|28|49|14|21'],
+'Физика':['Единица силы|Ньютон|Джоуль|Ватт|Паскаль','Единица мощности|Ватт|Ньютон|Вольт|Джоуль','Единица сопротивления|Ом|Ампер|Вольт|Ватт','Единица давления|Паскаль|Ньютон|Герц|Джоуль','Единица частоты|Герц|Тесла|Ом|Кулон','Формула второго закона Ньютона|F = ma|E = mc²|U = IR|p = mv','Закон Ома|I = U / R|I = U × R|I = R / U|I = U + R','Скорость света в вакууме, примерно|300 000 км/с|30 000 км/с|150 000 км/с|3 000 км/с','Чем измеряют силу тока?|Амперметром|Вольтметром|Барометром|Динамометром','Где звук не распространяется?|В вакууме|В воде|В стали|В воздухе','Ускорение свободного падения на Земле, м/с²|9,8|8,9|10,8|6,7','Формула кинетической энергии|mv² / 2|mgh|mv|ma²'],
+'Химия':['Формула воды|H₂O|CO₂|O₂|NaCl','Символ золота|Au|Ag|Fe|Zn','Символ железа|Fe|F|Ir|Zn','Символ натрия|Na|N|Ni|Ne','Формула поваренной соли|NaCl|KCl|NaOH|HCl','Формула углекислого газа|CO₂|CO|O₃|SO₂','Атомный номер водорода|1|2|8|0','pH чистой воды при 25 °C|7|0|14|5','Самый лёгкий газ|Водород|Гелий|Кислород|Азот','Заряд электрона|Отрицательный|Положительный|Нейтральный|Переменный','Кто создал периодическую таблицу?|Менделеев|Ломоносов|Бутлеров|Павлов','Формула озона|O₃|O₂|H₂O₂|N₂O'],
+'Наука':['Ближайшая к Солнцу планета|Меркурий|Венера|Марс|Земля','Что поглощают растения при фотосинтезе?|Углекислый газ|Азот|Водород|Гелий','Сколько костей у взрослого?|206|180|250|300','Самая большая планета|Юпитер|Сатурн|Нептун|Уран','Орган, качающий кровь|Сердце|Печень|Лёгкие|Почки','Самый твёрдый из этих минералов|Алмаз|Кварц|Топаз|Гранит','Чего больше всего в воздухе?|Азот|Кислород|Углекислый газ|Аргон','Кто сформулировал теорию относительности?|Эйнштейн|Ньютон|Тесла|Дарвин','Носитель наследственной информации|ДНК|АТФ|Глюкоза|Инсулин','Красная планета|Марс|Венера|Юпитер|Меркурий','Автор теории естественного отбора|Дарвин|Мендель|Пастер|Павлов','Какие клетки крови переносят кислород?|Эритроциты|Лейкоциты|Тромбоциты|Нейроны']
+};
+
+const app=document.getElementById('app');
+const load=(k,d)=>{try{return JSON.parse(localStorage.getItem(k))??d}catch{return d}};
+const save=(k,v)=>{try{localStorage.setItem(k,JSON.stringify(v))}catch{}};
+const esc=s=>String(s).replace(/[&<>"]/g,c=>'&#'+c.charCodeAt(0)+';');
+const $=s=>app.querySelector(s);
+let rank=load('rank',3), mine=load('mine',{}), done=load('done',{});
+
+function rng(a){return()=>{a=(a+0x6D2B79F5)|0;let t=Math.imul(a^a>>>15,1|a);t^=t+Math.imul(t^t>>>7,61|t);return((t^t>>>14)>>>0)/4294967296}}
+function mix(arr,r){const a=[...arr];for(let i=a.length-1;i>0;i--){const j=r()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a}
+const link=d=>location.origin+location.pathname+'#'+encodeURIComponent(JSON.stringify(d));
+const badge=()=>`<p>Твоё звание: <span class="rank">${RANKS[rank]}</span></p>`;
+
+async function send(url,text){
+  try{ if(navigator.share) return await navigator.share({text,url});
+    await navigator.clipboard.writeText(text+' '+url); alert('Ссылка скопирована');
+  }catch(e){ if(e.name!=='AbortError') prompt('Скопируй ссылку',url) }
+}
+
+function menu(d){
+  app.innerHTML=`<h1>${d?esc(d.a.n)+' вызывает тебя':'Дуэль умов'}</h1>${badge()}
+  <input id="n" maxlength="15" placeholder="Твоё имя" value="${esc(load('name',''))}">
+  <p>${d?'Предмет: '+esc(d.s):'Выбери предмет'}</p>`;
+  (d?[d.s]:Object.keys(Q)).forEach(s=>{
+    const b=document.createElement('button');
+    b.textContent=d?'Принять вызов':s; if(d)b.className='main';
+    b.onclick=()=>{
+      const n=$('#n').value.trim(); if(!n) return $('#n').focus();
+      save('name',n);
+      play(d||{s,seed:Math.random()*1e9|0,id:Date.now().toString(36)},n,!!d);
+    };
+    app.append(b);
+  });
+}
+
+function play(d,name,second){
+  mine[d.id]=second?'b':'a'; save('mine',mine);
+  const r=rng(d.seed), list=mix(Q[d.s],r).slice(0,10).map(x=>{
+    const [q,c,...w]=x.split('|'); return{q,c,o:mix([c,...w],r)};
+  });
+  let i=0,pts=0,right=0;
+  function ask(){
+    const q=list[i], start=performance.now(); let over=false;
+    app.innerHTML=`<p>${i+1} из 10. Очки: ${pts}</p><div id="bar"></div><h2>${esc(q.q)}</h2>`;
+    const timer=setInterval(()=>{
+      const left=1-(performance.now()-start)/(TIME*1000);
+      $('#bar').style.width=Math.max(0,left*100)+'%';
+      if(left<=0) answer();
+    },100);
+    function answer(btn){
+      if(over)return; over=true; clearInterval(timer);
+      const t=(performance.now()-start)/1000;
+      app.querySelectorAll('button').forEach(b=>{if(b.textContent===q.c)b.className='ok'});
+      if(btn&&btn.textContent===q.c&&t<=TIME){right++;pts+=100+Math.round(100*(1-t/TIME))}
+      else if(btn)btn.className='no';
+      setTimeout(()=>{++i<10?ask():finish()},900);
+    }
+    q.o.forEach(o=>{const b=document.createElement('button');b.textContent=o;b.onclick=()=>answer(b);app.append(b)});
+  }
+  function finish(){
+    const me={n:name,p:pts,r:right};
+    if(second){d.b=me;return result(d,'b')}
+    d.a=me;
+    app.innerHTML=`<h1>${pts} очков</h1><p>Правильных: ${right} из 10</p><button class="main">Отправить вызов другу</button>`;
+    $('button').onclick=()=>send(link(d),`${name} вызывает тебя на дуэль: ${d.s}`);
+  }
+  ask();
+}
+
+function result(d,role){
+  const diff=d.a.p-d.b.p;
+  const won=role==='a'?diff>0:diff<0;
+  if(role&&!done[d.id]){
+    if(diff) rank=Math.min(RANKS.length-1,Math.max(0,rank+(won?-1:1)));
+    done[d.id]=1; save('done',done); save('rank',rank);
+  }
+  const title=!diff?'Ничья':role?(won?'Ты победил':'Ты проиграл'):'Победил '+esc(diff>0?d.a.n:d.b.n);
+  app.innerHTML=`<h1>${title}</h1>`+[d.a,d.b].map(p=>`<p><b>${esc(p.n)}</b>: ${+p.p} очков, верно ${+p.r} из 10</p>`).join('')+(role?badge():'')+
+  (role==='b'?'<button class="main" id="s">Отправить результат сопернику</button>':'')+'<button id="m">Новая дуэль</button>';
+  if(role==='b') $('#s').onclick=()=>send(link(d),`Результат дуэли с ${d.b.n}`);
+  $('#m').onclick=()=>{history.replaceState(null,'',location.pathname);menu()};
+}
+
+function route(){
+  let d=null;
+  try{d=JSON.parse(decodeURIComponent(location.hash.slice(1)))}catch{}
+  if(!d||!Q[d.s]||!d.a) return menu();
+  if(d.b) return result(d,mine[d.id]);
+  if(mine[d.id]){
+    app.innerHTML='<h1>Этот вызов ты уже открывал</h1><button class="main">Новая дуэль</button>';
+    $('button').onclick=()=>{history.replaceState(null,'',location.pathname);menu()};
+    return;
+  }
+  menu(d);
+}
+onhashchange=()=>location.reload();
+route();
+</script>
+</body>
+</html>
