@@ -6,15 +6,18 @@
 <title>Дуэль умов</title>
 <style>
 :root{--bg:#1f3d34;--fg:#f3f1e6;--hit:#ffd447;--bad:#ff6b5e;--ok:#72d68a}
-*{box-sizing:border-box}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 body{margin:0;background:var(--bg);color:var(--fg);font:18px/1.4 system-ui,sans-serif}
-main{max-width:460px;margin:auto;padding:20px}
-h1{font-size:40px;line-height:1.05;margin:8px 0 16px;font-weight:900}
-input,button{width:100%;font:inherit;padding:14px;margin:6px 0;border-radius:6px;border:2px solid var(--fg);background:transparent;color:var(--fg)}
-button{cursor:pointer;text-align:left}
-.main{background:var(--hit);border-color:var(--hit);color:#1c1c1c;font-weight:700;text-align:center}
-.ok{background:var(--ok);color:#112}.no{background:var(--bad);color:#112}
-#bar{height:10px;background:var(--hit);margin:10px 0}
+main{max-width:440px;margin:auto;padding:max(48px,env(safe-area-inset-top)) 20px max(48px,env(safe-area-inset-bottom));text-align:center;overflow-wrap:anywhere}
+h1{font-size:34px;line-height:1.15;margin:0 0 12px;font-weight:900}
+h2{font-size:24px;line-height:1.3;margin:20px 0}
+p{margin:10px 0}
+input,button{display:block;width:100%;min-height:54px;font:inherit;line-height:1.3;padding:12px 14px;margin:10px 0;border-radius:12px;border:2px solid var(--fg);background:transparent;color:var(--fg);text-align:center}
+input::placeholder{color:#b9c6bd}
+button{cursor:pointer}
+.main{background:var(--hit);border-color:var(--hit);color:#1c1c1c;font-weight:700}
+.ok{background:var(--ok);border-color:var(--ok);color:#112}.no{background:var(--bad);border-color:var(--bad);color:#112}
+#bar{height:10px;border-radius:5px;background:var(--hit);margin:10px 0}
 .rank{color:var(--hit);font-weight:800}
 </style>
 </head>
@@ -106,8 +109,9 @@ function play(d,name,second){
     const me={n:name,p:pts,r:right};
     if(second){d.b=me;return result(d,'b')}
     d.a=me;
-    app.innerHTML=`<h1>${pts} очков</h1><p>Правильных: ${right} из 10</p><button class="main">Отправить вызов другу</button>`;
-    $('button').onclick=()=>send(link(d),`${name} вызывает тебя на дуэль: ${d.s}`);
+    app.innerHTML=`<h1>${pts} очков</h1><p>Правильных: ${right} из 10</p><button class="main" id="s">Отправить вызов другу</button><button id="m">Новая дуэль</button>`;
+    $('#m').onclick=home;
+    $('#s').onclick=()=>send(link(d),`${name} вызывает тебя на дуэль: ${d.s}`);
   }
   ask();
 }
@@ -123,8 +127,10 @@ function result(d,role){
   app.innerHTML=`<h1>${title}</h1>`+[d.a,d.b].map(p=>`<p><b>${esc(p.n)}</b>: ${+p.p} очков, верно ${+p.r} из 10</p>`).join('')+(role?badge():'')+
   (role==='b'?'<button class="main" id="s">Отправить результат сопернику</button>':'')+'<button id="m">Новая дуэль</button>';
   if(role==='b') $('#s').onclick=()=>send(link(d),`Результат дуэли с ${d.b.n}`);
-  $('#m').onclick=()=>{history.replaceState(null,'',location.pathname);menu()};
+  $('#m').onclick=home;
 }
+
+function home(){history.replaceState(null,'',location.pathname);menu()}
 
 function route(){
   let d=null;
@@ -133,7 +139,7 @@ function route(){
   if(d.b) return result(d,mine[d.id]);
   if(mine[d.id]){
     app.innerHTML='<h1>Этот вызов ты уже открывал</h1><button class="main">Новая дуэль</button>';
-    $('button').onclick=()=>{history.replaceState(null,'',location.pathname);menu()};
+    $('button').onclick=home;
     return;
   }
   menu(d);
